@@ -1,18 +1,31 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 
 import { HealthPanel } from '../components/HealthPanel'
-import { SlidersIcon } from '../components/Icons'
+import {
+  ArrowLeftIcon,
+  FingerprintIcon,
+  LockIcon,
+  PrinterIcon,
+  SlidersIcon,
+  UsersIcon,
+  WifiIcon,
+} from '../components/Icons'
 import { SimulatedChip } from '../components/SimulatedChip'
 import { api } from '../lib/api'
 import { useI18n } from '../lib/i18n/I18nProvider'
 import { safeStorage } from '../lib/storage'
+import { useToast } from '../lib/toast'
 
 const TOKEN_KEY = 'counterslot.operatorToken'
 
 export function OperatorPage() {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { notify } = useToast()
+
   const [tokenInput, setTokenInput] = useState('')
   const [operatorToken, setOperatorToken] = useState<string | null>(() =>
     safeStorage.get(TOKEN_KEY),
@@ -38,15 +51,19 @@ export function OperatorPage() {
       queryClient.invalidateQueries({ queryKey: ['operator-overview'] })
       queryClient.invalidateQueries({ queryKey: ['centres-recommend'] })
       queryClient.invalidateQueries({ queryKey: ['centres-list'] })
+      queryClient.invalidateQueries({ queryKey: ['live-recheck'] })
+      notify('Centre status updated')
     },
   })
 
   const scenarioMutation = useMutation({
     mutationFn: (preset: string) => api.operatorScenario(operatorToken!, preset),
-    onSuccess: () => {
+    onSuccess: (_data, preset) => {
       queryClient.invalidateQueries({ queryKey: ['operator-overview'] })
       queryClient.invalidateQueries({ queryKey: ['centres-recommend'] })
       queryClient.invalidateQueries({ queryKey: ['centres-list'] })
+      queryClient.invalidateQueries({ queryKey: ['live-recheck'] })
+      notify(`Applied demo scenario: ${preset.replace(/_/g, ' ')}`)
     },
   })
 
@@ -57,6 +74,7 @@ export function OperatorPage() {
       setReplyDrafts((prev) => ({ ...prev, [vars.id]: '' }))
       queryClient.invalidateQueries({ queryKey: ['operator-overview'] })
       queryClient.invalidateQueries({ queryKey: ['enquiries'] })
+      notify('Reply sent to citizen tracker')
     },
   })
 
@@ -65,6 +83,7 @@ export function OperatorPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['operator-overview'] })
       queryClient.invalidateQueries({ queryKey: ['centres-recommend'] })
+      notify('Citizen report marked resolved')
     },
   })
 
@@ -82,67 +101,94 @@ export function OperatorPage() {
   const authConfigured = healthQuery.data?.checks.operator_auth_configured ?? false
 
   return (
-    <div className="space-y-6">
-      <section className="civic-surface rounded-2xl p-6">
+    <div className="space-y-6 panel-enter">
+      {/* Separated Operator Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="touch-btn inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          <ArrowLeftIcon className="size-4" />
+          <span>Return to {t('nav.citizenPortal')}</span>
+        </button>
+        <SimulatedChip />
+      </div>
+
+      {/* Authentication & Header Card */}
+      <section className="civic-surface rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="flex items-center gap-2 font-display text-xl font-bold text-slate-900">
-              <SlidersIcon className="size-5 text-[#0B4F4A]" />
-              {t('operator.heading')}
+            <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold text-slate-900">
+              <SlidersIcon className="size-6 text-emerald-700" />
+              <span>{t('operator.heading')}</span>
             </h1>
-            <p className="mt-1 text-xs text-slate-600">
-              Manage SIMULATED centre availability, hardware checks, hybrid queue capacity, citizen advance enquiries, and controlled disruption demos.
+            <p className="mt-1 text-sm text-slate-600">
+              Authenticated control console for participating e-Sevai centre availability, equipment status, hybrid queue splits, and enquiries.
             </p>
           </div>
-          <SimulatedChip />
+          <span
+            className={
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ' +
+              (overview
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-slate-200 bg-slate-100 text-slate-700')
+            }
+          >
+            <LockIcon className="size-3.5" />
+            <span>{overview ? 'Authenticated' : 'Locked'}</span>
+          </span>
         </div>
 
         {!operatorToken || overviewQuery.isError ? (
-          <div className="mt-4 rounded-xl border border-[#DFDBD0] bg-[#FAF9F5] p-4">
+          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-3">
-              <label className="text-xs font-semibold text-slate-700">
-                Operator Token (OPERATOR_TOKEN)
+              <label className="text-xs font-semibold text-slate-700 sm:text-sm">
+                Operator Access Token
                 <input
                   type="password"
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Enter local operator token"
-                  className="mt-1 block w-64 rounded-lg border border-[#DFDBD0] bg-white px-3 py-2 text-sm"
+                  placeholder="Enter operator token"
+                  className="mt-1 block min-h-11 w-64 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm"
                 />
               </label>
               <button
                 type="button"
                 disabled={!tokenInput.trim()}
                 onClick={() => connect(tokenInput.trim())}
-                className="rounded-lg bg-[#0B4F4A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#09443F] disabled:opacity-50"
+                className="touch-btn rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
               >
-                Connect
+                Sign In
               </button>
               {!authConfigured ? (
                 <button
                   type="button"
                   onClick={() => connect('local-demo-operator')}
-                  className="rounded-lg border border-[#0B4F4A] bg-white px-4 py-2 text-xs font-semibold text-[#0B4F4A] hover:bg-[#E6F4F1]"
+                  className="touch-btn rounded-xl border border-emerald-700 bg-white px-5 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
                 >
                   {t('operator.connectDemo')}
                 </button>
               ) : null}
             </div>
             {overviewQuery.isError ? (
-              <p className="mt-2 text-xs text-red-700">Auth failed: {overviewQuery.error.message}</p>
+              <p role="alert" className="mt-2.5 text-sm font-medium text-red-700">
+                Authentication failed: {overviewQuery.error.message}
+              </p>
             ) : null}
           </div>
         ) : (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#BCE3DA] bg-[#E6F4F1] px-4 py-2.5 text-xs">
-            <span className="font-medium text-[#0B4F4A]">
-              Connected to operator controls · Shared portal: <strong>{overview?.portal.status.toUpperCase() ?? '...'}</strong>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm">
+            <span className="font-semibold text-emerald-950">
+              Operator session active · Shared TN e-Sevai portal:{' '}
+              <strong>{overview?.portal.status.toUpperCase() ?? '...'}</strong>
             </span>
             <button
               type="button"
               onClick={disconnect}
-              className="rounded-md border border-[#DFDBD0] bg-white px-3 py-1 font-medium text-slate-700 hover:bg-[#F6F4EE]"
+              className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
             >
-              Disconnect
+              Sign Out
             </button>
           </div>
         )}
@@ -150,96 +196,113 @@ export function OperatorPage() {
 
       {overview ? (
         <>
-          {/* KPI Summary Strip */}
-          <section className="grid grid-cols-2 divide-y divide-[#E2DDD2] rounded-2xl border border-[#E2DDD2] bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            <div className="p-4">
-              <span className="block text-xs font-medium text-slate-600">Operational centres</span>
-              <span className="mt-1 block tabular-nums font-display text-2xl font-bold text-[#0A4A44]">
-                {overview.centres.filter((c) => c.operational_status === 'operational').length} / {overview.centres.length}
+          {/* KPI Strip */}
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="civic-surface rounded-2xl p-4">
+              <span className="block text-xs font-semibold text-slate-500">Operational Centres</span>
+              <span className="mt-1 block tabular-nums text-2xl font-bold text-emerald-800">
+                {overview.centres.filter((c) => c.operational_status === 'operational').length} /{' '}
+                {overview.centres.length}
               </span>
             </div>
-            <div className="p-4">
-              <span className="block text-xs font-medium text-slate-600">Disrupted / unconfirmed</span>
-              <span className="mt-1 block tabular-nums font-display text-2xl font-bold text-amber-800">
+            <div className="civic-surface rounded-2xl p-4">
+              <span className="block text-xs font-semibold text-slate-500">Unavailable / Unconfirmed</span>
+              <span className="mt-1 block tabular-nums text-2xl font-bold text-amber-800">
                 {overview.centres.filter((c) => c.operational_status !== 'operational').length}
               </span>
             </div>
-            <div className="p-4">
-              <span className="block text-xs font-medium text-slate-600">Pending enquiries</span>
-              <span className="mt-1 block tabular-nums font-display text-2xl font-bold text-slate-900">
+            <div className="civic-surface rounded-2xl p-4">
+              <span className="block text-xs font-semibold text-slate-500">Pending Enquiries</span>
+              <span className="mt-1 block tabular-nums text-2xl font-bold text-slate-900">
                 {overview.enquiries.filter((e) => e.status === 'pending').length}
               </span>
             </div>
-            <div className="p-4">
-              <span className="block text-xs font-medium text-slate-600">Open citizen reports</span>
-              <span className="mt-1 block tabular-nums font-display text-2xl font-bold text-slate-900">
+            <div className="civic-surface rounded-2xl p-4">
+              <span className="block text-xs font-semibold text-slate-500">Open Reports</span>
+              <span className="mt-1 block tabular-nums text-2xl font-bold text-slate-900">
                 {overview.reports.filter((r) => !r.resolved).length}
               </span>
             </div>
           </section>
 
-          {/* Demo Scenarios */}
-          <section className="civic-surface rounded-2xl p-6">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Controlled Hackathon Demo Scenarios
+          {/* Controlled Demo Scenario Triggers */}
+          <section className="civic-surface rounded-2xl p-5 sm:p-6">
+            <h2 className="text-base font-bold text-slate-900">
+              Controlled Disruption &amp; Recovery Simulation
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Instant state transitions for testing Before You Leave alerts, shared portal outage suppression, and live check-ins.
+            <p className="mt-0.5 text-sm text-slate-600">
+              Test Before You Leave alerts, shared TN portal outage suppression, and counter re-open transitions live.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => scenarioMutation.mutate('santhome_disruption')}
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-900 hover:bg-red-100"
+                className="min-h-11 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-900 hover:bg-red-100 sm:text-sm"
               >
-                Simulate Santhome disruption
+                Simulate Santhome Disruption
               </button>
               <button
                 type="button"
                 onClick={() => scenarioMutation.mutate('mylapore_reopen')}
-                className="rounded-lg border border-[#BCE3DA] bg-[#E6F4F1] px-3 py-1.5 text-xs font-semibold text-[#0B4F4A] hover:bg-[#D5ECE6]"
+                className="min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 sm:text-sm"
               >
-                Flip Mylapore South Open (Demo Step 7)
+                Open Mylapore South Counter
               </button>
               <button
                 type="button"
                 onClick={() => scenarioMutation.mutate('portal_outage')}
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-900 hover:bg-red-100"
+                className="min-h-11 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-900 hover:bg-red-100 sm:text-sm"
               >
-                Simulate Shared TN e-Sevai Portal Outage
+                Simulate Shared Portal Outage
               </button>
               <button
                 type="button"
                 onClick={() => scenarioMutation.mutate('portal_restore')}
-                className="rounded-lg border border-[#BCE3DA] bg-[#E6F4F1] px-3 py-1.5 text-xs font-semibold text-[#0B4F4A] hover:bg-[#D5ECE6]"
+                className="min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 sm:text-sm"
               >
-                Restore Portal
+                Restore Shared Portal
               </button>
               <button
                 type="button"
                 onClick={() => scenarioMutation.mutate('reset')}
-                className="rounded-lg border border-[#DFDBD0] bg-[#F6F4EE] px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-[#ECE8DE]"
+                className="min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 sm:text-sm"
               >
-                Reset all simulated data
+                Reset All Demo Data
               </button>
             </div>
           </section>
 
-          {/* Participating Centres Grid */}
-          <section className="civic-surface rounded-2xl p-6">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Centre Availability, Equipment &amp; Queue Split Controls
+          {/* Per-Centre Availability, Equipment & Queue Controls */}
+          <section className="civic-surface rounded-2xl p-5 sm:p-6">
+            <h2 className="text-base font-bold text-slate-900">
+              Centre Management, Equipment &amp; Queue Controls
             </h2>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
               {overview.centres.map((c) => (
-                <div key={c.id} className="rounded-xl border border-[#DFDBD0] bg-[#FAF9F5] p-4 text-xs">
+                <div key={c.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{c.name_en}</span>
-                    <span className="tabular-nums font-medium text-slate-600">
-                      {c.operational_status.toUpperCase()} · {c.age_minutes}m ago
+                    <div>
+                      <span className="font-bold text-slate-900">{c.name_en}</span>
+                      <span className="block text-xs text-slate-600">
+                        {c.registration_code} · {c.taluk} Taluk · Checked {c.age_minutes}m ago
+                      </span>
+                    </div>
+                    <span
+                      className={
+                        'rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ' +
+                        (c.operational_status === 'operational'
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : c.operational_status === 'unconfirmed'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-red-100 text-red-900')
+                      }
+                    >
+                      {c.operational_status}
                     </span>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
+
+                  {/* Operational Toggle + Equipment Switches */}
+                  <div className="mt-3.5 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -253,13 +316,34 @@ export function OperatorPage() {
                         })
                       }
                       className={
-                        'rounded-lg px-3 py-1 font-semibold text-white ' +
+                        'min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white ' +
                         (c.operational_status === 'operational'
                           ? 'bg-amber-700 hover:bg-amber-800'
-                          : 'bg-[#0B4F4A] hover:bg-[#09443F]')
+                          : 'bg-emerald-700 hover:bg-emerald-800')
                       }
                     >
-                      {c.operational_status === 'operational' ? 'Mark unavailable' : 'Check in Open'}
+                      {c.operational_status === 'operational' ? 'Mark Unavailable' : 'Check In Open'}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={c.equipment.operator_available}
+                      onClick={() =>
+                        updateCentreMutation.mutate({
+                          centreId: c.id,
+                          payload: { operator_available: !c.equipment.operator_available },
+                        })
+                      }
+                      className={
+                        'inline-flex min-h-10 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ' +
+                        (c.equipment.operator_available
+                          ? 'border-emerald-200 bg-white text-emerald-900'
+                          : 'border-red-200 bg-red-50 text-red-800')
+                      }
+                    >
+                      <UsersIcon className="size-3.5" />
+                      <span>Operator: {c.equipment.operator_available ? 'ON' : 'OFF'}</span>
                     </button>
 
                     <button
@@ -273,13 +357,14 @@ export function OperatorPage() {
                         })
                       }
                       className={
-                        'rounded-lg border px-2.5 py-1 font-medium transition ' +
+                        'inline-flex min-h-10 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ' +
                         (c.equipment.biometric_ready
-                          ? 'border-[#BCE3DA] bg-[#E7F4F1] text-[#0A4A44]'
+                          ? 'border-emerald-200 bg-white text-emerald-900'
                           : 'border-red-200 bg-red-50 text-red-800')
                       }
                     >
-                      Biometric: {c.equipment.biometric_ready ? 'OK' : 'OFF'}
+                      <FingerprintIcon className="size-3.5" />
+                      <span>Biometric: {c.equipment.biometric_ready ? 'OK' : 'OFF'}</span>
                     </button>
 
                     <button
@@ -293,54 +378,130 @@ export function OperatorPage() {
                         })
                       }
                       className={
-                        'rounded-lg border px-2.5 py-1 font-medium transition ' +
+                        'inline-flex min-h-10 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ' +
                         (c.equipment.printer_ready
-                          ? 'border-[#BCE3DA] bg-[#E7F4F1] text-[#0A4A44]'
+                          ? 'border-emerald-200 bg-white text-emerald-900'
                           : 'border-red-200 bg-red-50 text-red-800')
                       }
                     >
-                      Printer: {c.equipment.printer_ready ? 'OK' : 'OFF'}
+                      <PrinterIcon className="size-3.5" />
+                      <span>Printer: {c.equipment.printer_ready ? 'OK' : 'OFF'}</span>
                     </button>
 
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={c.equipment.connectivity_ok}
                       onClick={() =>
                         updateCentreMutation.mutate({
                           centreId: c.id,
-                          payload: { active_queue_walkin: c.queue.walkin_count + 2 },
+                          payload: { connectivity_ok: !c.equipment.connectivity_ok },
                         })
                       }
-                      className="rounded-lg border border-[#DFDBD0] bg-white px-2.5 py-1 font-medium text-slate-800 tabular-nums"
+                      className={
+                        'inline-flex min-h-10 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ' +
+                        (c.equipment.connectivity_ok
+                          ? 'border-emerald-200 bg-white text-emerald-900'
+                          : 'border-red-200 bg-red-50 text-red-800')
+                      }
                     >
-                      Walk-in ({c.queue.walkin_count}) +2
+                      <WifiIcon className="size-3.5" />
+                      <span>Internet: {c.equipment.connectivity_ok ? 'OK' : 'OFF'}</span>
                     </button>
+                  </div>
+
+                  {/* Queue Split & Counts */}
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-700">Walk-in Queue:</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCentreMutation.mutate({
+                            centreId: c.id,
+                            payload: { active_queue_walkin: Math.max(0, c.queue.walkin_count - 1) },
+                          })
+                        }
+                        className="rounded border border-slate-300 bg-white px-2 py-0.5 font-bold hover:bg-slate-100"
+                      >
+                        -1
+                      </button>
+                      <span className="tabular-nums font-bold text-slate-900">{c.queue.walkin_count}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCentreMutation.mutate({
+                            centreId: c.id,
+                            payload: { active_queue_walkin: c.queue.walkin_count + 1 },
+                          })
+                        }
+                        className="rounded border border-slate-300 bg-white px-2 py-0.5 font-bold hover:bg-slate-100"
+                      >
+                        +1
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-700">Appt Queue:</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCentreMutation.mutate({
+                            centreId: c.id,
+                            payload: {
+                              active_queue_appointment: Math.max(0, c.queue.appointment_count - 1),
+                            },
+                          })
+                        }
+                        className="rounded border border-slate-300 bg-white px-2 py-0.5 font-bold hover:bg-slate-100"
+                      >
+                        -1
+                      </button>
+                      <span className="tabular-nums font-bold text-slate-900">
+                        {c.queue.appointment_count}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCentreMutation.mutate({
+                            centreId: c.id,
+                            payload: { active_queue_appointment: c.queue.appointment_count + 1 },
+                          })
+                        }
+                        className="rounded border border-slate-300 bg-white px-2 py-0.5 font-bold hover:bg-slate-100"
+                      >
+                        +1
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Enquiries & Feedback Inbox */}
+          {/* Enquiries & Reports */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="civic-surface rounded-2xl p-6">
-              <h2 className="text-sm font-semibold text-slate-900">
+            <section className="civic-surface rounded-2xl p-5 sm:p-6">
+              <h2 className="text-base font-bold text-slate-900">
                 Advance Citizen Enquiries ({overview.enquiries.length})
               </h2>
               <div className="mt-3 space-y-3">
                 {overview.enquiries.length === 0 ? (
-                  <p className="text-xs text-slate-500">No advance enquiries yet.</p>
+                  <p className="text-sm text-slate-500">No advance enquiries yet.</p>
                 ) : (
                   overview.enquiries.map((enq) => (
-                    <div key={enq.id} className="rounded-xl border border-[#DFDBD0] bg-[#FAF9F5] p-3.5 text-xs">
-                      <div className="flex justify-between font-semibold text-slate-900">
+                    <div key={enq.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:text-sm">
+                      <div className="flex justify-between font-bold text-slate-900">
                         <span>{enq.centre_name_en}</span>
                         <span>{enq.status}</span>
                       </div>
                       <p className="mt-1 whitespace-pre-wrap text-slate-700">{enq.message_text}</p>
                       {enq.operator_reply ? (
-                        <p className="mt-1.5 font-medium text-[#0B4F4A]">Replied: {enq.operator_reply}</p>
+                        <p className="mt-2 font-semibold text-emerald-800">
+                          Replied: {enq.operator_reply}
+                        </p>
                       ) : (
-                        <div className="mt-2 flex gap-2">
+                        <div className="mt-3 flex gap-2">
                           <input
                             type="text"
                             value={replyDrafts[enq.id] ?? ''}
@@ -348,17 +509,17 @@ export function OperatorPage() {
                               setReplyDrafts((prev) => ({ ...prev, [enq.id]: e.target.value }))
                             }
                             placeholder="Reply (no PII)..."
-                            className="flex-1 rounded-lg border border-[#DFDBD0] bg-white px-2.5 py-1"
+                            className="min-h-10 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm"
                           />
                           <button
                             type="button"
                             onClick={() =>
                               replyMutation.mutate({
                                 id: enq.id,
-                                text: replyDrafts[enq.id] || 'Counter open, fee Rs 60.',
+                                text: replyDrafts[enq.id] || 'Counter open, official fee Rs 60.',
                               })
                             }
-                            className="rounded-lg bg-[#0B4F4A] px-3 py-1 font-semibold text-white"
+                            className="min-h-10 rounded-xl bg-emerald-700 px-4 py-1.5 font-bold text-white"
                           >
                             Reply
                           </button>
@@ -370,34 +531,34 @@ export function OperatorPage() {
               </div>
             </section>
 
-            <section className="civic-surface rounded-2xl p-6">
-              <h2 className="text-sm font-semibold text-slate-900">
+            <section className="civic-surface rounded-2xl p-5 sm:p-6">
+              <h2 className="text-base font-bold text-slate-900">
                 Citizen Reports &amp; Overcharging Flags ({overview.reports.length})
               </h2>
               <div className="mt-3 space-y-2.5">
                 {overview.reports.length === 0 ? (
-                  <p className="text-xs text-slate-500">No reports submitted yet.</p>
+                  <p className="text-sm text-slate-500">No reports submitted yet.</p>
                 ) : (
                   overview.reports.map((rep) => (
-                    <div key={rep.id} className="rounded-xl border border-[#DFDBD0] bg-[#FAF9F5] p-3.5 text-xs">
+                    <div key={rep.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:text-sm">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900">
-                          {rep.centre_name_en} · {rep.report_type}
+                        <span className="font-bold text-slate-900">
+                          {rep.centre_name_en} · {rep.report_type.replace(/_/g, ' ')}
                         </span>
                         {rep.resolved ? (
-                          <span className="font-semibold text-[#0B4F4A]">Resolved</span>
+                          <span className="font-bold text-emerald-800">Resolved</span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => resolveMutation.mutate(rep.id)}
-                            className="rounded-md border border-[#DFDBD0] bg-white px-2.5 py-0.5 font-medium text-slate-800 hover:bg-[#ECE8DE]"
+                            className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-800 hover:bg-slate-100"
                           >
-                            Resolve
+                            Mark Resolved
                           </button>
                         )}
                       </div>
                       {rep.quoted_fee_inr ? (
-                        <p className="mt-1 tabular-nums text-red-800">
+                        <p className="mt-1 tabular-nums font-semibold text-red-700">
                           Quoted ₹{rep.quoted_fee_inr} vs official ₹{rep.official_fee_inr ?? 60}
                         </p>
                       ) : null}

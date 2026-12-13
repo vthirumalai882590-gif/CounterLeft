@@ -8,6 +8,7 @@ import type { CentreInfo } from '../lib/api'
 import { I18nProvider } from '../lib/i18n/I18nProvider'
 import { WorkspaceProvider } from '../lib/workspace'
 import { ChecklistPage } from './ChecklistPage'
+import { DocumentsPage } from './DocumentsPage'
 
 const MOCK_CENTRE: CentreInfo = {
   id: 'sim_chn_santhome_verified',
@@ -34,6 +35,7 @@ const MOCK_CENTRE: CentreInfo = {
   overcharge_services: [],
   govt_processing_days: { income: '7-15 working days' },
   operational_status: 'operational',
+  display_status: 'confirmed',
   reported_status: 'operational',
   status_source: 'independently_verified',
   status_updated_at: '2026-12-13T07:00:00+05:30',
@@ -154,10 +156,10 @@ describe('InteractiveMap', () => {
   })
 })
 
-describe('ChecklistPage', () => {
-  it('renders AI intake disclosure and certificate selector', () => {
+describe('ServiceSelectionPage (ChecklistPage)', () => {
+  it('renders What certificate do you need heading, service cards, and Generate My Checklist CTA without model/env jargon', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
+    const { container } = render(
       <QueryClientProvider client={qc}>
         <I18nProvider>
           <WorkspaceProvider>
@@ -168,9 +170,31 @@ describe('ChecklistPage', () => {
         </I18nProvider>
       </QueryClientProvider>,
     )
-    expect(screen.getByText(/AI prefills only · Rules decide/i)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /What certificate do you need\?/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Income Certificate/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Community Certificate/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Nativity Certificate/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Generate My Checklist/i })).toBeTruthy()
+    expect(container.textContent).not.toMatch(/qwen|sha256|\.env/i)
+  })
+})
+
+describe('DocumentsPage', () => {
+  it('shows relevant circumstance questions and hides unrelated community questions for Income certificate', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <I18nProvider>
+          <WorkspaceProvider>
+            <MemoryRouter>
+              <DocumentsPage />
+            </MemoryRouter>
+          </WorkspaceProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText(/What is the primary occupation/i)).toBeTruthy()
+    expect(screen.queryByText(/Which community category applies\?/i)).toBeNull()
+    expect(screen.getByText(/Document Readiness/i)).toBeTruthy()
   })
 })

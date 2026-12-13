@@ -89,3 +89,18 @@ def test_in_memory_database_url_is_left_alone(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
     get_settings.cache_clear()
     assert resolved_database_url().database is None
+
+
+def test_vercel_runtime_uses_writable_temp_sqlite_path(monkeypatch):
+    import tempfile
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_settings.cache_clear()
+    db_path = Path(make_url(default_database_url()).database or "")
+    assert db_path.parent == Path(tempfile.gettempdir()).resolve()
+
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///./data/counterslot.db")
+    get_settings.cache_clear()
+    resolved_path = Path(resolved_database_url().database or "")
+    assert resolved_path == (Path(tempfile.gettempdir()) / "counterslot.db").resolve()

@@ -276,6 +276,7 @@ export interface CentreInfo {
   overcharge_services: string[]
   govt_processing_days: Record<string, string>
   operational_status: 'operational' | 'unconfirmed' | 'unavailable'
+  display_status?: 'confirmed' | 'unconfirmed' | 'outdated' | 'unavailable'
   reported_status: string
   status_source: 'operator_reported' | 'citizen_reported' | 'independently_verified'
   status_updated_at: string
@@ -302,23 +303,44 @@ export interface CentreInfo {
   blockers?: string[]
   score?: number
   recommended?: boolean
+  recommendation_summary?: string
 }
+
+export type DecisionCode =
+  | 'ready_to_leave'
+  | 'prepare_documents_first'
+  | 'confirm_centre_availability'
+  | 'choose_another_centre'
+  | 'reschedule_visit'
 
 export interface RecheckResponse {
   verdict: 'go_ahead' | 'call_before_travelling' | 'do_not_leave_yet'
+  decision_code?: DecisionCode
+  display_status?: 'confirmed' | 'unconfirmed' | 'outdated' | 'unavailable'
   recommended_cta: string
   suppress_redirection: boolean
+  unconditional_recommendation?: boolean
+  disclosure_note?: string
   centre: CentreInfo
   portal: PortalStatus
   timing: {
     checked_at: string
     departure_in_minutes: number
+    departure_slack_minutes?: number
+    cannot_reach_on_time?: boolean
+    recommended_departure_iso?: string
     travel_minutes: number
     prep_buffer_minutes: number
     estimated_arrival_iso: string
     estimated_wait_minutes: number
+    service_duration_minutes?: number
     estimated_finish_iso: string
+    suggested_reschedule_hhmm?: string
+    suggested_reschedule_day?: 'today' | 'tomorrow'
   }
+  estimated_fee_inr?: number
+  official_fee_inr?: number
+  overcharge_flagged?: boolean
   findings: { check: string; status: 'ok' | 'caution' | 'blocker'; detail: string }[]
   blockers: string[]
   cautions: string[]
@@ -419,9 +441,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  createSession: (payload: { locale: Locale; family_assisted: boolean }) =>
+  createSession: (payload: {
+    locale: Locale
+    family_assisted: boolean
+    consent_acknowledged?: boolean
+  }) =>
     request<{ session_token: string }>('/sessions', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSession: (
+    payload: {
+      locale?: Locale
+      family_assisted?: boolean
+      consent_acknowledged?: boolean
+    },
+    sessionToken: string,
+  ) =>
+    request<{
+      locale: Locale
+      family_assisted: boolean
+      consent_acknowledged: boolean
+      last_seen_at: string
+    }>('/sessions/me', {
+      method: 'PATCH',
+      headers: { 'X-Session-Token': sessionToken },
       body: JSON.stringify(payload),
     }),
   listCentres: (params: { lat: number; lng: number; citizen_taluk: string; service?: string }) => {
@@ -462,6 +506,12 @@ export const api = {
       prep_buffer_minutes: number
       queue_mode: 'appointment' | 'walkin'
       planned_visit_hhmm?: string | null
+      planned_day?: 'today' | 'tomorrow' | null
+      docs_ready?: boolean | null
+      missing_docs_count?: number
+      unsatisfied_groups_count?: number
+      unresolved_questions_count?: number
+      rules_verified?: boolean | null
       lat: number
       lng: number
       citizen_taluk: string

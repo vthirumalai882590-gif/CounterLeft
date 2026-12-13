@@ -49,6 +49,14 @@ def effective_status(centre: Centre, age_min: int) -> str:
     return "operational"
 
 
+def display_status_label(status_eff: str, freshness: str) -> str:
+    if status_eff == "unavailable":
+        return "unavailable"
+    if status_eff == "unconfirmed":
+        return "outdated" if freshness == "stale" else "unconfirmed"
+    return "confirmed"
+
+
 def portal_summary(session: Session, *, now: datetime | None = None) -> dict:
     ref = now or now_local()
     row = session.get(SystemPortalStatus, "tn_esevai_portal")
@@ -137,6 +145,7 @@ def serialize_centre(
         "overcharge_services": overcharge_services,
         "govt_processing_days": centre.govt_processing_days,
         "operational_status": status_eff,
+        "display_status": display_status_label(status_eff, freshness),
         "reported_status": centre.operational_status,
         "status_source": centre.status_source,
         "status_updated_at": iso(centre.status_updated_at),
@@ -262,8 +271,19 @@ def score_and_recommend(
             and not unsupported
             and eq["biometric_ready"]
             and eq["connectivity_ok"]
+            and not item["overcharge_flagged"]
             and not portal_outage
         )
+        if item["recommended"]:
+            item["recommendation_summary"] = (
+                f"Recommended: {' · '.join(reasons[:3])}"
+                if reasons
+                else "Meets open, jurisdiction, hardware, and fee checks"
+            )
+        elif blockers:
+            item["recommendation_summary"] = f"Not recommended: {blockers[0]}"
+        else:
+            item["recommendation_summary"] = "Check availability and fees before visiting"
         ranked.append(item)
 
     ranked.sort(key=lambda c: (-int(c["recommended"]), -c["score"], c["distance_km"]))
@@ -277,6 +297,40 @@ def score_and_recommend(
     }
 
 
+def _suggest_reachable_slot(
+    now: datetime,
+    *,
+    travel: int,
+    prep_buffer: int,
+    wait_min: int,
+    service_min: int,
+    open_t: time,
+    close_t: time,
+    lunch_s: time,
+    lunch_e: time,
+) -> tuple[str, str]:
+    earliest = now + timedelta(minutes=travel + prep_buffer + 5)
+    candidate_dt = earliest
+    if earliest.date() == now.date():
+        t_cur = candidate_dt.timetz().replace(tzinfo=None)
+        if t_cur < open_t:
+            candidate_dt = now.replace(hour=open_t.hour, minute=open_t.minute, second=0, microsecond=0)
+            t_cur = open_t
+        if lunch_s <= t_cur < lunch_e:
+            candidate_dt = now.replace(hour=lunch_e.hour, minute=lunch_e.minute, second=0, microsecond=0)
+        finish_dt = candidate_dt + timedelta(minutes=wait_min + service_min)
+        if finish_dt.date() == now.date() and finish_dt.timetz().replace(tzinfo=None) <= close_t:
+            return candidate_dt.strftime("%H:%M"), "today"
+
+    tomorrow_open = (now + timedelta(days=1)).replace(
+        hour=max(open_t.hour, 10),
+        minute=30 if open_t.hour < 10 else open_t.minute,
+        second=0,
+        microsecond=0,
+    )
+    return tomorrow_open.strftime("%H:%M"), "tomorrow"
+
+
 def recheck_before_leaving(
     session: Session,
     *,
@@ -287,6 +341,12 @@ def recheck_before_leaving(
     prep_buffer_minutes: int = 15,
     queue_mode: str = "appointment",
     planned_visit_hhmm: str | None = None,
+    planned_day: str | None = None,
+    docs_ready: bool | None = None,
+    missing_docs_count: int = 0,
+    unsatisfied_groups_count: int = 0,
+    unresolved_questions_count: int = 0,
+    rules_verified: bool | None = None,
     lat: float = DEFAULT_LAT,
     lng: float = DEFAULT_LNG,
     citizen_taluk: str = DEFAULT_TALUK,
@@ -301,16 +361,25 @@ def recheck_before_leaving(
     if planned_visit_hhmm:
         target_t = _parse_hhmm(planned_visit_hhmm)
         base_dt = now.replace(hour=target_t.hour, minute=target_t.minute, second=0, microsecond=0)
+        if planned_day == "tomorrow":
+            base_dt = base_dt + timedelta(days=1)
         arrival_dt = base_dt
+        recommended_departure_dt = arrival_dt - timedelta(minutes=travel + prep_buffer_minutes)
+        departure_slack_minutes = int(round((recommended_departure_dt - now).total_seconds() / 60))
+        cannot_reach_on_time = departure_slack_minutes < 0
     else:
-        arrival_dt = now + timedelta(minutes=departure_in_minutes + travel + prep_buffer_minutes)
+        recommended_departure_dt = now + timedelta(minutes=departure_in_minutes)
+        arrival_dt = recommended_departure_dt + timedelta(minutes=travel + prep_buffer_minutes)
+        departure_slack_minutes = departure_in_minutes
+        cannot_reach_on_time = False
 
     wait_min = (
         serialized["queue"]["walkin_wait_minutes"]
         if queue_mode == "walkin"
         else serialized["queue"]["appointment_wait_minutes"]
     )
-    projected_service_dt = arrival_dt + timedelta(minutes=wait_min)
+    service_min = centre.avg_service_minutes
+    projected_service_dt = arrival_dt + timedelta(minutes=wait_min + service_min)
 
     portal = portal_summary(session, now=now)
     portal_outage = portal["status"] == "outage" and (
@@ -325,14 +394,52 @@ def recheck_before_leaving(
 
     arr_t = arrival_dt.timetz().replace(tzinfo=None)
     end_t = projected_service_dt.timetz().replace(tzinfo=None)
+    arr_next_day = projected_service_dt.date() > arrival_dt.date()
+
+    suggested_hhmm, suggested_day = _suggest_reachable_slot(
+        now,
+        travel=travel,
+        prep_buffer=prep_buffer_minutes,
+        wait_min=wait_min,
+        service_min=service_min,
+        open_t=open_t,
+        close_t=close_t,
+        lunch_s=lunch_s,
+        lunch_e=lunch_e,
+    )
 
     findings: list[dict] = []
     blockers: list[str] = []
     cautions: list[str] = []
 
+    docs_incomplete = (docs_ready is False) or (missing_docs_count > 0) or (unsatisfied_groups_count > 0)
+    has_unresolved = unresolved_questions_count > 0
+    docs_blocked = docs_incomplete or has_unresolved
+    if docs_blocked:
+        detail_parts = []
+        if missing_docs_count > 0:
+            detail_parts.append(f"{missing_docs_count} required document(s) unchecked")
+        if unsatisfied_groups_count > 0:
+            detail_parts.append(f"{unsatisfied_groups_count} alternative proof group(s) need 1 document checked")
+        if has_unresolved:
+            detail_parts.append(f"{unresolved_questions_count} profile question(s) still unresolved")
+        msg = "; ".join(detail_parts) if detail_parts else "Document checklist is incomplete."
+        blockers.append(f"Documents & eligibility incomplete: {msg}.")
+        findings.append({"check": "document_readiness", "status": "blocker", "detail": msg})
+    else:
+        findings.append(
+            {
+                "check": "document_readiness",
+                "status": "ok",
+                "detail": "Required checklist items and profile answers marked complete"
+                if docs_ready is True
+                else "No missing document flags reported",
+            }
+        )
+
     if portal_outage:
         blockers.append(
-            f"Shared {portal['portal_name']} outage: {portal['note_en']} Do not travel to any centre until portal recovers."
+            f"Shared {portal['portal_name']} outage: {portal['note_en']} Wait until the portal recovers before travelling."
         )
         findings.append({"check": "shared_portal", "status": "blocker", "detail": portal["note_en"]})
     elif portal_degraded:
@@ -341,64 +448,138 @@ def recheck_before_leaving(
     else:
         findings.append({"check": "shared_portal", "status": "ok", "detail": "TN e-Sevai portal operational"})
 
-    if certificate_type not in centre.supported_services:
+    service_supported = certificate_type in centre.supported_services
+    if not service_supported:
         blockers.append(f"Centre does not process {certificate_type} certificates.")
+        findings.append({"check": "service_eligibility", "status": "blocker", "detail": f"Does not process {certificate_type}"})
 
-    if serialized["operational_status"] == "unavailable":
-        reason = centre.last_disruption_reason or "Operator unavailable / centre closed"
-        blockers.append(f"{reason} (source: {centre.status_source}, {serialized['age_minutes']} min ago)")
-        findings.append({"check": "operator_status", "status": "blocker", "detail": reason})
-    elif serialized["operational_status"] == "unconfirmed":
-        cautions.append(
-            f"Status unconfirmed: last check-in was {serialized['age_minutes']} min ago (> {AGING_MAX_MINUTES} min)."
+    in_jurisdiction = serialized["in_jurisdiction"]
+    if not in_jurisdiction:
+        blockers.append(
+            f"Outside {citizen_taluk} jurisdiction (serves {', '.join(centre.jurisdiction_taluks)})."
         )
-        findings.append({"check": "operator_status", "status": "caution", "detail": "Stale check-in"})
+        findings.append(
+            {
+                "check": "jurisdiction",
+                "status": "blocker",
+                "detail": f"Serves {', '.join(centre.jurisdiction_taluks)}, not {citizen_taluk}",
+            }
+        )
+    elif service_supported:
+        findings.append({"check": "service_eligibility", "status": "ok", "detail": f"Supports {certificate_type} in {citizen_taluk}"})
+
+    centre_unavailable = serialized["operational_status"] == "unavailable"
+    centre_outdated_or_unconfirmed = serialized["operational_status"] == "unconfirmed"
+    if centre_unavailable:
+        reason = centre.last_disruption_reason or "Operator unavailable / centre closed"
+        blockers.append(f"{reason} (reported {serialized['age_minutes']} min ago)")
+        findings.append({"check": "operator_status", "status": "blocker", "detail": reason})
+    elif centre_outdated_or_unconfirmed:
+        stale_note = (
+            f"Status is outdated (last updated {serialized['age_minutes']} min ago)"
+            if serialized["freshness"] == "stale"
+            else f"Status unconfirmed ({serialized['age_minutes']} min ago)"
+        )
+        cautions.append(f"{stale_note}. Confirm live counter availability before travelling.")
+        findings.append({"check": "operator_status", "status": "caution", "detail": stale_note})
     else:
         findings.append(
             {
                 "check": "operator_status",
                 "status": "ok",
-                "detail": f"Confirmed operational ({centre.status_source}, {serialized['age_minutes']} min ago)",
+                "detail": f"Confirmed operational ({serialized['age_minutes']} min ago)",
             }
         )
 
+    equipment_blocked = (not centre.biometric_ready) or (not centre.connectivity_ok)
     if not centre.biometric_ready:
-        blockers.append("Biometric hardware offline; e-Sevai submission blocked.")
-        findings.append({"check": "equipment", "status": "blocker", "detail": "Biometric offline"})
+        blockers.append("Biometric hardware offline; submission cannot be completed.")
+        findings.append({"check": "equipment", "status": "blocker", "detail": "Biometric scanner offline"})
+    elif not centre.connectivity_ok:
+        blockers.append("Centre internet connectivity offline; portal login unavailable.")
+        findings.append({"check": "equipment", "status": "blocker", "detail": "Connectivity offline"})
     elif not centre.printer_ready:
         cautions.append("Receipt printer offline (SMS acknowledgement issued instead).")
-        findings.append({"check": "equipment", "status": "caution", "detail": "Printer offline"})
+        findings.append({"check": "equipment", "status": "caution", "detail": "Receipt printer offline"})
     else:
-        findings.append({"check": "equipment", "status": "ok", "detail": "Biometric, printer, and internet ready"})
+        findings.append({"check": "equipment", "status": "ok", "detail": "Operator, biometric, printer, and internet ready"})
 
-    if arr_t < open_t or end_t > close_t:
+    if cannot_reach_on_time:
+        dep_hhmm = recommended_departure_dt.strftime("%H:%M")
         blockers.append(
-            f"Projected finish ({end_t.strftime('%H:%M')}) falls outside centre hours ({centre.open_time}-{centre.close_time})."
+            f"Recommended departure ({dep_hhmm} IST) has passed by {abs(departure_slack_minutes)} min; reschedule to {suggested_hhmm} ({suggested_day})."
+        )
+        findings.append(
+            {
+                "check": "departure_window",
+                "status": "blocker",
+                "detail": f"Missed departure by {abs(departure_slack_minutes)} min",
+            }
+        )
+    else:
+        findings.append(
+            {
+                "check": "departure_window",
+                "status": "ok",
+                "detail": f"Leave by {recommended_departure_dt.strftime('%H:%M')} IST ({departure_slack_minutes} min margin)",
+            }
+        )
+
+    outside_hours = arr_t < open_t or end_t > close_t or arr_next_day
+    lunch_overlap = lunch_s <= arr_t < lunch_e
+    if outside_hours:
+        blockers.append(
+            f"Projected completion ({projected_service_dt.strftime('%H:%M')}) falls outside centre hours ({centre.open_time}-{centre.close_time})."
         )
         findings.append({"check": "operating_hours", "status": "blocker", "detail": "Outside open window"})
-    elif lunch_s <= arr_t < lunch_e:
+    elif lunch_overlap:
         cautions.append(
-            f"Arrival ({arr_t.strftime('%H:%M')}) falls during lunch break ({centre.lunch_start}-{centre.lunch_end})."
+            f"Expected arrival ({arr_t.strftime('%H:%M')}) falls during lunch break ({centre.lunch_start}-{centre.lunch_end})."
         )
         findings.append({"check": "operating_hours", "status": "caution", "detail": "Lunch break overlap"})
     else:
         findings.append({"check": "operating_hours", "status": "ok", "detail": f"Fits within {centre.open_time}-{centre.close_time}"})
 
-    if not serialized["in_jurisdiction"]:
-        cautions.append(f"Centre may be outside {citizen_taluk} jurisdiction; confirm before travelling.")
-
     if wait_min > 45:
-        cautions.append(f"Current {queue_mode} wait is ~{wait_min} min; consider booking an appointment slot.")
-
-    if blockers:
-        verdict = "do_not_leave_yet"
-        cta = "Wait for portal recovery" if portal_outage else "Switch centre or reschedule"
-    elif cautions:
-        verdict = "call_before_travelling"
-        cta = "Call or send WhatsApp enquiry before travelling"
+        cautions.append(f"Current {queue_mode} wait is ~{wait_min} min; an appointment slot may be faster.")
+        findings.append({"check": "queue_conditions", "status": "caution", "detail": f"~{wait_min} min wait"})
     else:
+        findings.append({"check": "queue_conditions", "status": "ok", "detail": f"~{wait_min} min {queue_mode} wait"})
+
+    official_fee = centre.official_fees_inr.get(certificate_type, 60)
+    centre_fee = centre.centre_fees_inr.get(certificate_type, official_fee)
+    overcharging = centre_fee > official_fee
+    if overcharging:
+        cautions.append(f"Centre fee reported at Rs {centre_fee} vs official Rs {official_fee}.")
+
+    # Determine specific Citizen Decision Card code without ever showing unconditional GO AHEAD
+    centre_problem = centre_unavailable or equipment_blocked or (not service_supported) or (not in_jurisdiction)
+    schedule_problem = cannot_reach_on_time or outside_hours
+
+    if portal_outage:
+        decision_code = "reschedule_visit"
+        verdict = "do_not_leave_yet"
+        cta = "Wait for shared portal recovery"
+    elif docs_blocked:
+        decision_code = "prepare_documents_first"
+        verdict = "do_not_leave_yet"
+        cta = "Complete documents & unanswered questions first"
+    elif centre_problem:
+        decision_code = "choose_another_centre"
+        verdict = "do_not_leave_yet"
+        cta = "Switch to an eligible confirmed centre"
+    elif schedule_problem:
+        decision_code = "reschedule_visit"
+        verdict = "do_not_leave_yet"
+        cta = f"Reschedule arrival to {suggested_hhmm} ({suggested_day})"
+    elif centre_outdated_or_unconfirmed or portal_degraded or not centre.printer_ready or lunch_overlap or wait_min > 45 or overcharging:
+        decision_code = "confirm_centre_availability"
+        verdict = "call_before_travelling"
+        cta = "Confirm live centre availability before leaving"
+    else:
+        decision_code = "ready_to_leave"
         verdict = "go_ahead"
-        cta = "Leave with your checklist ready"
+        cta = "Ready for planned visit (verify draft/simulated notices)"
 
     alternatives: list[dict] = []
     if (blockers or cautions) and not portal_outage:
@@ -413,21 +594,38 @@ def recheck_before_leaving(
         )
         alternatives = [c for c in rec["centres"] if c["recommended"]][:3]
 
+    disclosure_parts = ["Centre status and queues use SIMULATED prototype data."]
+    if rules_verified is False or rules_verified is None:
+        disclosure_parts.append("Certificate guidelines are unverified drafts — confirm originals at the counter.")
+
     return {
         "verdict": verdict,
+        "decision_code": decision_code,
+        "display_status": serialized["display_status"],
         "recommended_cta": cta,
         "suppress_redirection": portal_outage,
+        "unconditional_recommendation": False,
+        "disclosure_note": " ".join(disclosure_parts),
         "centre": serialized,
         "portal": portal,
         "timing": {
             "checked_at": iso(now),
             "departure_in_minutes": departure_in_minutes,
+            "departure_slack_minutes": departure_slack_minutes,
+            "cannot_reach_on_time": cannot_reach_on_time,
+            "recommended_departure_iso": iso(recommended_departure_dt),
             "travel_minutes": travel,
             "prep_buffer_minutes": prep_buffer_minutes,
             "estimated_arrival_iso": iso(arrival_dt),
             "estimated_wait_minutes": wait_min,
+            "service_duration_minutes": service_min,
             "estimated_finish_iso": iso(projected_service_dt),
+            "suggested_reschedule_hhmm": suggested_hhmm,
+            "suggested_reschedule_day": suggested_day,
         },
+        "estimated_fee_inr": centre_fee,
+        "official_fee_inr": official_fee,
+        "overcharge_flagged": overcharging,
         "findings": findings,
         "blockers": blockers,
         "cautions": cautions,

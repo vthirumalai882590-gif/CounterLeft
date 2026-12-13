@@ -7,20 +7,22 @@ of the directory uvicorn or pytest was started from.
 from __future__ import annotations
 
 from collections.abc import Iterator
+import os
 from pathlib import Path
+import tempfile
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import DATA_DIR, PROJECT_ROOT, get_settings
+from app.core.config import PROJECT_ROOT, get_settings
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
 
 
 def resolved_database_url() -> URL:
-    """Resolve a relative SQLite path against the project root, never the CWD."""
+    """Resolve a relative SQLite path against project root locally, or temp dir on Vercel."""
     url = make_url(get_settings().database_url)
     if url.get_backend_name() != "sqlite":
         return url
@@ -29,8 +31,13 @@ def resolved_database_url() -> URL:
     if not database or database == ":memory:" or Path(database).is_absolute():
         return url
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    return url.set(database=str((PROJECT_ROOT / database).resolve()))
+    if os.getenv("VERCEL"):
+        target = (Path(tempfile.gettempdir()) / Path(database).name).resolve()
+        return url.set(database=str(target))
+
+    target = (PROJECT_ROOT / database).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return url.set(database=str(target))
 
 
 def get_engine() -> Engine:

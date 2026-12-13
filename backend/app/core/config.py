@@ -12,7 +12,9 @@ repository root or from ``backend/``.
 from __future__ import annotations
 
 from functools import lru_cache
+import os
 from pathlib import Path
+import tempfile
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,7 +25,9 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 
 def default_database_url() -> str:
-    """Absolute SQLite URL - independent of the working directory."""
+    """Absolute SQLite URL; uses writable temp directory on Vercel serverless."""
+    if os.getenv("VERCEL"):
+        return "sqlite:///" + (Path(tempfile.gettempdir()) / "counterslot.db").as_posix()
     return "sqlite:///" + (DATA_DIR / "counterslot.db").as_posix()
 
 

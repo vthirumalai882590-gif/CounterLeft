@@ -30,6 +30,12 @@ class RecheckRequest(BaseModel):
     prep_buffer_minutes: int = Field(default=15, ge=0, le=90)
     queue_mode: Literal["appointment", "walkin"] = "appointment"
     planned_visit_hhmm: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    planned_day: Literal["today", "tomorrow"] | None = None
+    docs_ready: bool | None = None
+    missing_docs_count: int = Field(default=0, ge=0, le=100)
+    unsatisfied_groups_count: int = Field(default=0, ge=0, le=30)
+    unresolved_questions_count: int = Field(default=0, ge=0, le=30)
+    rules_verified: bool | None = None
     lat: float = DEFAULT_LAT
     lng: float = DEFAULT_LNG
     citizen_taluk: str = DEFAULT_TALUK
@@ -116,6 +122,12 @@ def recheck(
             prep_buffer_minutes=request.prep_buffer_minutes,
             queue_mode=request.queue_mode,
             planned_visit_hhmm=request.planned_visit_hhmm,
+            planned_day=request.planned_day,
+            docs_ready=request.docs_ready,
+            missing_docs_count=request.missing_docs_count,
+            unsatisfied_groups_count=request.unsatisfied_groups_count,
+            unresolved_questions_count=request.unresolved_questions_count,
+            rules_verified=request.rules_verified,
             lat=request.lat,
             lng=request.lng,
             citizen_taluk=request.citizen_taluk,

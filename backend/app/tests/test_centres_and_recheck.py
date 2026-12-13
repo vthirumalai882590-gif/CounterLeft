@@ -46,17 +46,73 @@ def test_recommendations_rank_open_in_jurisdiction_first(client):
 
 
 def test_recheck_before_leaving_and_shared_portal_outage(client):
-    # Open verified centre during open window -> go_ahead
+    # Open verified centre with upcoming slot and complete docs -> ready_to_leave
     go = client.post(
         "/api/v1/recheck",
         json={
             "centre_id": "sim_chn_santhome_verified",
             "certificate_type": "income",
             "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": True,
+            "rules_verified": False,
         },
     )
     assert go.status_code == 200
-    assert go.json()["verdict"] == "go_ahead"
+    go_body = go.json()
+    assert go_body["verdict"] == "go_ahead"
+    assert go_body["decision_code"] == "ready_to_leave"
+    assert go_body["unconditional_recommendation"] is False
+    assert "recommended_departure_iso" in go_body["timing"]
+
+    # Incomplete documents must NEVER allow go_ahead / ready_to_leave
+    incomplete_docs = client.post(
+        "/api/v1/recheck",
+        json={
+            "centre_id": "sim_chn_santhome_verified",
+            "certificate_type": "income",
+            "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": False,
+            "missing_docs_count": 2,
+            "unresolved_questions_count": 1,
+        },
+    )
+    assert incomplete_docs.status_code == 200
+    assert incomplete_docs.json()["verdict"] == "do_not_leave_yet"
+    assert incomplete_docs.json()["decision_code"] == "prepare_documents_first"
+
+    # Past / unreachable slot today -> reschedule_visit
+    missed = client.post(
+        "/api/v1/recheck",
+        json={
+            "centre_id": "sim_chn_santhome_verified",
+            "certificate_type": "income",
+            "planned_visit_hhmm": "00:05",
+            "planned_day": "today",
+            "docs_ready": True,
+        },
+    )
+    assert missed.status_code == 200
+    assert missed.json()["verdict"] == "do_not_leave_yet"
+    assert missed.json()["decision_code"] == "reschedule_visit"
+    assert missed.json()["timing"]["cannot_reach_on_time"] is True
+
+    # Out-of-jurisdiction centre -> choose_another_centre
+    out_juris = client.post(
+        "/api/v1/recheck",
+        json={
+            "centre_id": "sim_cgl_tambaram_outjuris",
+            "certificate_type": "income",
+            "citizen_taluk": "Mylapore",
+            "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": True,
+        },
+    )
+    assert out_juris.status_code == 200
+    assert out_juris.json()["verdict"] == "do_not_leave_yet"
+    assert out_juris.json()["decision_code"] == "choose_another_centre"
 
     # Unavailable centre -> do_not_leave_yet + non-empty alternatives
     stop = client.post(
@@ -65,23 +121,30 @@ def test_recheck_before_leaving_and_shared_portal_outage(client):
             "centre_id": "sim_chn_mylapore_south",
             "certificate_type": "income",
             "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": True,
         },
     )
     assert stop.status_code == 200
     assert stop.json()["verdict"] == "do_not_leave_yet"
+    assert stop.json()["decision_code"] == "choose_another_centre"
     assert len(stop.json()["alternatives"]) >= 1
 
-    # Stale unconfirmed centre -> call_before_travelling
+    # Stale unconfirmed centre -> call_before_travelling / confirm_centre_availability
     caution = client.post(
         "/api/v1/recheck",
         json={
             "centre_id": "sim_chn_tnagar_stale",
             "certificate_type": "income",
             "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": True,
         },
     )
     assert caution.status_code == 200
     assert caution.json()["verdict"] == "call_before_travelling"
+    assert caution.json()["decision_code"] == "confirm_centre_availability"
+    assert caution.json()["display_status"] == "outdated"
 
     # Trigger shared portal outage -> suppresses redirection to other centres!
     op_headers = {"X-Operator-Token": LOCAL_DEMO_OPERATOR_TOKEN}
@@ -93,11 +156,14 @@ def test_recheck_before_leaving_and_shared_portal_outage(client):
             "centre_id": "sim_chn_santhome_verified",
             "certificate_type": "income",
             "planned_visit_hhmm": "10:30",
+            "planned_day": "tomorrow",
+            "docs_ready": True,
         },
     )
     assert outage_recheck.status_code == 200
     outage_body = outage_recheck.json()
     assert outage_body["verdict"] == "do_not_leave_yet"
+    assert outage_body["decision_code"] == "reschedule_visit"
     assert outage_body["suppress_redirection"] is True
     assert outage_body["alternatives"] == []
     assert client.post("/api/v1/operator/scenarios/portal_restore", headers=op_headers).status_code == 200
