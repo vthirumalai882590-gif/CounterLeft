@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T09:42:00+05:30",
+  "title": "Design System: CounterSlot AI",
+  "extensions": {
+    "colorMeta": {
+      "brand-deep": { "role": "primary", "displayName": "Deep Civic Teal", "canonical": "#0b4f4a", "tonalRamp": ["#062d2a", "#0b4f4a", "#0f6a62", "#148379", "#5ea8a0", "#a7d6d1", "#e6f4f1", "#f4fbf9"] },
+      "canvas-limestone": { "role": "neutral", "displayName": "Limestone Paper", "canonical": "#f6f4ee", "tonalRamp": ["#3d3a32", "#6e695c", "#a39d8e", "#cbc5b7", "#dfdbd0", "#ece8de", "#f6f4ee", "#faf9f5"] },
+      "provenance-amber": { "role": "warning", "displayName": "Provenance Amber", "canonical": "#b45309", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fde68a", "#fef3c7"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Bricolage Grotesque", "purpose": "Civic hero and page headings." },
+      "body": { "displayName": "Public Sans", "purpose": "High-legibility administrative and citizen UI copy." }
+    },
+    "shadows": [
+      { "name": "civic-hairline-elevation", "value": "0 1px 2px rgba(17, 24, 39, 0.04)", "purpose": "Subtle separation for elevated white sheets on limestone canvas." }
+    ],
+    "motion": [
+      { "name": "state-transition", "value": "150ms cubic-bezier(0.2, 0, 0, 1)", "purpose": "Fast hover, tab switch, and readiness bar transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Civic Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action across intake, booking, recheck, and navigation CTAs.",
+      "html": "<button class=\"ds-btn-primary\">Find participating centres</button>",
+      "css": ".ds-btn-primary { background: #0b4f4a; color: #ffffff; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; border: none; transition: background 0.15s ease; } .ds-btn-primary:hover { background: #09443f; } .ds-btn-primary:focus-visible { outline: 2px solid #0f6a62; outline-offset: 2px; }"
+    },
+    {
+      "name": "Civic Surface Sheet",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Primary work container with crisp hairline border on limestone ground.",
+      "html": "<section class=\"ds-card-surface\">Checklist Ledger</section>",
+      "css": ".ds-card-surface { background: #ffffff; border: 1px solid #dfdbd0; border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04); }"
+    },
+    {
+      "name": "Limestone Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Select and text inputs sitting cleanly on limestone background.",
+      "html": "<input class=\"ds-input\" placeholder=\"Describe your certificate need...\" />",
+      "css": ".ds-input { background: #f6f4ee; color: #111827; border: 1px solid #dfdbd0; border-radius: 8px; padding: 8px 12px; font-size: 0.875rem; } .ds-input:focus { background: #ffffff; border-color: #0b4f4a; outline: none; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Civic Counter Passbook",
+    "overview": "CounterSlot AI uses a daylight civic-service design language tailored for high-comprehension public utility across English, Tamil, Hindi, and Tanglish. Surfaces pair warm limestone paper grounds with deep Tamil-civic forest teal structural anchors, avoiding decorative glassmorphism or SaaS template clutter so citizens can verify documents and counter availability under real-world urgency.",
+    "keyCharacteristics": [
+      "Daylight limestone ground (#f6f4ee) with clean white operational sheets (#ffffff) and 1px hairline borders (#dfdbd0).",
+      "Tabular numerals enforced on all queue wait times, distances, fees (₹60), and freshness timestamps.",
+      "Strict semantic separation: SIMULATED and draft warnings use amber (#b45309), operational readiness uses deep forest teal (#0b4f4a), and blocking outages use crimson (#b91c1c)."
+    ],
+    "rules": [
+      { "name": "The Provenance Color Rule", "body": "Amber is reserved strictly for SIMULATED labels, unverified draft rule-pack badges, and unconfirmed / caution states — never decorative accents.", "section": "colors" }
+    ],
+    "dos": [
+      "Do keep SIMULATED, rule-pack draft badges, and status_source + age_minutes visible wherever centre or checklist claims render.",
+      "Do use .tabular-nums for all rupee charges, travel minutes, queue lengths, and distances."
+    ],
+    "donts": [
+      "Don't place kickers or eyebrows above headings.",
+      "Don't use one-sided border-l-4 accent stripes or emoji glyphs in place of SVG icons."
+    ]
+  }
+}

@@ -1,0 +1,187 @@
+# Canonical document catalog.
+#
+# This file is VOCABULARY, not claims. It records that these kinds of documents exist and
+# what they are called in English and Tamil. It says NOTHING about when a citizen needs one.
+# A document can only appear in a checklist if a rule in a reviewed pack names it.
+#
+# is_identity: true marks documents whose *number* must never be collected, stored, logged
+# or sent to a model. The UI may only ever ask "do you have this?", never for the number.
+
+schema_version: 1
+
+documents:
+  - id: aadhaar
+    name_en: Aadhaar card
+    name_ta: ஆதார் அட்டை
+    issuer: UIDAI
+    is_identity: true
+    format_note: Photocopy only. Never share the number in this app.
+    notes_en: Identity document. This project never stores its number.
+
+  - id: voter_id
+    name_en: Voter identity card
+    name_ta: வாக்காளர் அடையாள அட்டை
+    issuer: Election Commission of India
+    is_identity: true
+    format_note: Photocopy only. Never share the number in this app.
+    notes_en: Identity document. This project never stores its number.
+
+  - id: pan_card
+    name_en: PAN card
+    name_ta: பான் அட்டை
+    issuer: Income Tax Department
+    is_identity: true
+    format_note: Photocopy only. Never share the number in this app.
+    notes_en: Identity document. This project never stores its number.
+
+  - id: ration_card
+    name_en: Ration card (family card)
+    name_ta: குடும்ப அட்டை
+    is_identity: false
+    format_note: ""
+    notes_en: Family card. The card number is never stored by this project.
+
+  - id: salary_slip
+    name_en: Salary slip
+    name_ta: சம்பள சீட்டு
+    is_identity: false
+    format_note: ""
+    notes_en: Issued by the employer.
+
+  - id: bank_statement
+    name_en: Bank account statement
+    name_ta: வங்கிக் கணக்கு அறிக்கை
+    is_identity: false
+    format_note: ""
+    notes_en: Issued by the bank.
+
+  - id: form_16
+    name_en: Form 16
+    name_ta: படிவம் 16
+    is_identity: false
+    format_note: ""
+    notes_en: Tax deduction certificate issued by an employer.
+
+  - id: patta
+    name_en: Patta
+    name_ta: பட்டா
+    is_identity: false
+    format_note: ""
+    notes_en: Land record document.
+
+  - id: chitta
+    name_en: Chitta
+    name_ta: சிட்டா
+    is_identity: false
+    format_note: ""
+    notes_en: Land record document.
+
+  - id: rental_agreement
+    name_en: Rental agreement
+    name_ta: வாடகை ஒப்பந்தம்
+    is_identity: false
+    format_note: ""
+    notes_en: Residential proof of address.
+
+  - id: self_declaration
+    name_en: Self-declaration
+    name_ta: சுய உறுதிமொழி
+    is_identity: false
+    format_note: ""
+    notes_en: A signed statement by the applicant.
+
+  - id: birth_certificate
+    name_en: Birth certificate
+    name_ta: பிறப்புச் சான்றிதழ்
+    is_identity: false
+    format_note: ""
+    notes_en: Records place and date of birth.
+
+  - id: school_certificate
+    name_en: School certificate
+    name_ta: பள்ளிச் சான்றிதழ்
+    is_identity: false
+    format_note: ""
+    notes_en: Issued by a school.
+
+  - id: transfer_certificate
+    name_en: Transfer certificate
+    name_ta: இடமாற்றச் சான்றிதழ்
+    is_identity: false
+    format_note: ""
+    notes_en: Issued by a school on leaving.
+
+  - id: community_certificate
+    name_en: Community certificate
+    name_ta: சாதிச் சான்றிதழ்
+    is_identity: false
+    format_note: ""
+    notes_en: The certificate type itself, listed so rules can reference it.
+
+  - id: nativity_certificate
+    name_en: Nativity certificate
+    name_ta: இருப்பிடச் சான்றிதழ்
+    is_identity: false
+    format_note: ""
+    notes_en: The certificate type itself, listed so rules can reference it.
+
+  - id: photo
+    name_en: Passport-size photograph
+    name_ta: புகைப்படம்
+    is_identity: false
+    format_note: ""
+    notes_en: Recent photograph.
+
+  - id: thumb_impression
+    name_en: Thumb impression
+    name_ta: கைரேகை
+    is_identity: false
+    format_note: ""
+    notes_en: Taken at the counter where required.
+
+  - id: parent_community_certificate
+    name_en: Parent's or sibling's community certificate
+    name_ta: பெற்றோர் அல்லது உடன்பிறந்தவரின் சாதிச் சான்றிதழ்
+    issuer: Revenue Department
+    is_identity: false
+    format_note: Photocopy or digitally signed PDF. Never store certificate numbers here.
+    notes_en: Primary supporting lineage proof for community certificate applications.
+
+  - id: employer_certificate
+    name_en: Employer income / salary certificate
+    name_ta: பணிபுரியும் நிறுவன வருமானச் சான்றிதழ்
+    issuer: Employer
+    is_identity: false
+    format_note: ""
+    notes_en: Alternative proof of earnings when monthly pay slips are unavailable.
+
+  - id: utility_bill
+    name_en: Electricity, gas, or water bill
+    name_ta: மின்சாரம், எரிவாயு அல்லது குடிநீர் கட்டண ரசீது
+    is_identity: false
+    format_note: Recent bill showing residential address.
+    notes_en: Supporting residence proof.
+
+  - id: property_tax_receipt
+    name_en: House or property tax receipt
+    name_ta: வீட்டு வரி அல்லது சொத்து வரி ரசீது
+    issuer: Local body
+    is_identity: false
+    format_note: ""
+    notes_en: Supporting proof of long-term residence or property.
+
+  - id: mark_sheet
+    name_en: School board mark sheet (10th / 12th)
+    name_ta: பத்தாம் / பன்னிரண்டாம் வகுப்பு மதிப்பெண் பட்டியல்
+    issuer: State / Central Board
+    is_identity: false
+    format_note: ""
+    notes_en: Used to verify schooling location and parentage in Tamil Nadu.
+
+  - id: bonafide_certificate
+    name_en: School or college bonafide certificate
+    name_ta: பள்ளி அல்லது கல்லூரி படிப்பு சான்றிதழ்
+    issuer: Educational institution
+    is_identity: false
+    format_note: ""
+    notes_en: Useful when applying for education / scholarship purposes.

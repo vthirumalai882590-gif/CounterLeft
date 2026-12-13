@@ -1,0 +1,56 @@
+# ---------- secrets ----------
+.env
+.env.*
+!.env.example
+/env
+*.pem
+*.key
+
+# ---------- python ----------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg
+
+# ---------- databases / data ----------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/*
+!data/.gitkeep
+
+# ---------- node / frontend ----------
+node_modules/
+frontend/dist/
+frontend/.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# ---------- logs ----------
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# ---------- os / editor ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ---------- impeccable temporary captures ----------
+.impeccable/review/
+.impeccable/questions/
+.impeccable/mocks/

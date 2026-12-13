@@ -1,0 +1,84 @@
+# SYNTHETIC FIXTURE PACK - NOT A TAMIL NADU RULE PACK.
+#
+# This pack exists only to exercise the engine: tri-state conditions, mandatory /
+# conditional / alternative requirements, alternative groups, and the UNCERTAIN path.
+# Every requirement here is fabricated for testing. None of it is a claim about what a
+# citizen needs.
+#
+# Isolation: this file lives under rulesets/_synthetic/, which production loading skips.
+# The version pattern (0.0.N-synthetic) and the synthetic:// sources make promotion
+# impossible without a deliberate rewrite.
+
+schema_version: 1
+pack_id: income
+certificate_type: income
+version: "0.0.1-synthetic"
+status: synthetic
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [syn_src_income_v0]
+
+rules:
+  - code: syn_income_salaried
+    title_en: "SYNTHETIC: salaried applicant fixture"
+    title_ta: "செயற்கை: சம்பளதாரர் சோதனை"
+    when:
+      field: occupation
+      op: in
+      values: [salaried_private, salaried_government]
+    clarify:
+      en: "SYNTHETIC fixture: are you a salaried employee?"
+      ta: "செயற்கை சோதனை: நீங்கள் சம்பளதாரரா?"
+    requires:
+      - document: salary_slip
+        level: mandatory
+        frequency: last_3_months
+        ordinal: 1
+      - document: ration_card
+        level: alternative
+        group: syn_address_proof
+        ordinal: 2
+      - document: voter_id
+        level: alternative
+        group: syn_address_proof
+        ordinal: 3
+      - document: bank_statement
+        level: conditional
+        when:
+          field: income_band
+          op: eq
+          value: band_1l_2_5l
+        ordinal: 4
+
+  - code: syn_income_daily_wage
+    title_en: "SYNTHETIC: daily wage applicant fixture"
+    title_ta: "செயற்கை: தினக்கூலி சோதனை"
+    when:
+      field: occupation
+      op: eq
+      value: daily_wage
+    requires:
+      - document: ration_card
+        level: mandatory
+        ordinal: 1
+      - document: patta
+        level: alternative
+        group: syn_address_proof
+        ordinal: 2
+
+  - code: syn_income_purpose_education
+    title_en: "SYNTHETIC: education purpose fixture"
+    title_ta: "செயற்கை: கல்வி நோக்க சோதனை"
+    when:
+      field: purpose
+      op: eq
+      value: education
+    requires:
+      - document: school_certificate
+        level: conditional
+        when:
+          field: nativity_claim
+          op: eq
+          value: born_outside_tamil_nadu
+        ordinal: 1

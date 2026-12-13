@@ -1,0 +1,15 @@
+# Which pack version each certificate type currently publishes.
+#
+# `current` may only point at a draft or verified pack, never a synthetic fixture.
+# `issued` records the checksum of every VERIFIED pack version. Once a version appears
+# there, its content is frozen: changing the content without bumping the version fails
+# validation (ISSUED_CHECKSUM_MISMATCH).
+
+schema_version: 1
+
+current:
+  income: "2026.1"
+  community: "2026.1"
+  nativity: "2026.1"
+
+issued: []

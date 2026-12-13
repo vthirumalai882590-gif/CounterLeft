@@ -1,0 +1,59 @@
+# SYNTHETIC FIXTURE PACK - NOT A TAMIL NADU RULE PACK.
+#
+# Exercises: an alternative group, a list-membership condition on documents_held, and a
+# negated existence condition. All requirements are fabricated for testing.
+
+schema_version: 1
+pack_id: community
+certificate_type: community
+version: "0.0.1-synthetic"
+status: synthetic
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [syn_src_community_v0]
+
+rules:
+  - code: syn_community_declared
+    title_en: "SYNTHETIC: declared community fixture"
+    title_ta: "செயற்கை: அறிவிக்கப்பட்ட சமூக சோதனை"
+    when:
+      field: community
+      op: in
+      values: [bc, mbc, sc]
+    clarify:
+      en: "SYNTHETIC fixture: which community category applies?"
+      ta: "செயற்கை சோதனை: எந்த சமூகப் பிரிவு?"
+    requires:
+      - document: community_certificate
+        level: alternative
+        group: syn_community_evidence
+        ordinal: 1
+      - document: school_certificate
+        level: alternative
+        group: syn_community_evidence
+        ordinal: 2
+
+  - code: syn_community_already_holds
+    title_en: "SYNTHETIC: applicant already holds the certificate"
+    title_ta: "செயற்கை: சான்றிதழ் ஏற்கனவே உள்ளது"
+    when:
+      field: documents_held
+      op: contains
+      value: community_certificate
+    requires:
+      - document: photo
+        level: mandatory
+        ordinal: 1
+
+  - code: syn_community_not_stated
+    title_en: "SYNTHETIC: community not stated"
+    title_ta: "செயற்கை: சமூகம் தெரிவிக்கப்படவில்லை"
+    when:
+      not:
+        field: community
+        op: exists
+    requires:
+      - document: self_declaration
+        level: mandatory
+        ordinal: 1

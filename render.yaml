@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: counterslot-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/meta/health
+    envVars:
+      - key: ADAPTION_API_KEY
+        sync: false
+      - key: ADAPTION_MODEL
+        value: qwen3.5-397b
+      - key: OPERATOR_TOKEN
+        generateValue: true
+      - key: APP_ENV
+        value: local
+      - key: DATABASE_URL
+        value: sqlite:///./data/counterslot.db
+      - key: TIMEZONE
+        value: Asia/Kolkata

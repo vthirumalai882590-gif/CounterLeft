@@ -1,0 +1,110 @@
+# COMMUNITY CERTIFICATE (REV-101) - DRAFT RULE PACK.
+#
+# Traceable to official Tamil Nadu e-Sevai / e-District public guidance in sources.yaml.
+# Status remains `draft` (unverified) until a human reviewer signs rulesets/reviews.yaml.
+
+schema_version: 1
+pack_id: community
+certificate_type: community
+version: "2026.1"
+status: draft
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [tn_esevai_portal_rev101, tn_edistrict_salem_esevai]
+
+rules:
+  - code: com_base_applicant
+    title_en: "Core identity, address proof, photograph, and declaration"
+    title_ta: "அடிப்படை அடையாளம், முகவரி சான்று, புகைப்படம் மற்றும் உறுதிமொழி"
+    when:
+      field: applicant_type
+      op: in
+      values: [self, family_member, other]
+    clarify:
+      en: "Who is the community certificate being applied for?"
+      ta: "சாதிச் சான்றிதழ் யாருக்காக விண்ணப்பிக்கப்படுகிறது?"
+    requires:
+      - document: photo
+        level: mandatory
+        ordinal: 1
+      - document: aadhaar
+        level: mandatory
+        ordinal: 2
+        note_en: "Photocopy/card only. Never store the Aadhaar number in this app."
+        note_ta: "ஆதார் நகல் மட்டும். எண்ணை செயலியில் சேமிக்க வேண்டாம்."
+      - document: self_declaration
+        level: mandatory
+        ordinal: 3
+      - document: ration_card
+        level: alternative
+        group: com_address_proof
+        ordinal: 4
+      - document: voter_id
+        level: alternative
+        group: com_address_proof
+        ordinal: 5
+      - document: utility_bill
+        level: alternative
+        group: com_address_proof
+        ordinal: 6
+
+  - code: com_lineage_and_school_proof
+    title_en: "Parent/sibling community proof and school records"
+    title_ta: "பெற்றோர் / உடன்பிறந்தவர் சாதிச் சான்று மற்றும் பள்ளி ஆவணம்"
+    when:
+      field: community
+      op: in
+      values: [bc, bcm, mbc, dnc, sc, sca, st]
+    clarify:
+      en: "Which community category are you applying under?"
+      ta: "எந்த சமூகப் பிரிவின் கீழ் விண்ணப்பிக்கிறீர்கள்?"
+    requires:
+      - document: parent_community_certificate
+        level: alternative
+        group: com_lineage_proof
+        ordinal: 1
+        note_en: "Father's, mother's, or blood-sibling's community certificate is primary proof."
+        note_ta: "தந்தை, தாய் அல்லது உடன்பிறந்தவரின் சாதிச் சான்றிதழ் முதன்மை ஆதாரம்."
+      - document: transfer_certificate
+        level: alternative
+        group: com_lineage_proof
+        ordinal: 2
+        note_en: "Applicant's or parent's Transfer Certificate (TC) showing community entry."
+        note_ta: "சமூகம் குறிப்பிடப்பட்ட இடமாற்றச் சான்றிதழ் (TC)."
+      - document: school_certificate
+        level: alternative
+        group: com_school_study_proof
+        ordinal: 3
+      - document: mark_sheet
+        level: alternative
+        group: com_school_study_proof
+        ordinal: 4
+      - document: birth_certificate
+        level: conditional
+        when:
+          field: nativity_claim
+          op: eq
+          value: born_in_tamil_nadu
+        ordinal: 5
+
+  - code: com_other_or_migrated_verification
+    title_en: "Additional residency evidence for applicants born or moved from outside Tamil Nadu"
+    title_ta: "தமிழ்நாட்டிற்கு வெளியே பிறந்த / குடியேறியவர்களுக்கான கூடுதல் சான்று"
+    when:
+      field: nativity_claim
+      op: in
+      values: [born_outside_tamil_nadu, moved_to_tamil_nadu]
+    requires:
+      - document: rental_agreement
+        level: alternative
+        group: com_residency_proof
+        ordinal: 1
+      - document: property_tax_receipt
+        level: alternative
+        group: com_residency_proof
+        ordinal: 2
+      - document: patta
+        level: alternative
+        group: com_residency_proof
+        ordinal: 3

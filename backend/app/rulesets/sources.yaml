@@ -1,0 +1,59 @@
+# Citation registry for Tamil Nadu e-Sevai draft rule packs.
+#
+# All sources below point to official Tamil Nadu e-Sevai / e-District portals and
+# public district service directories retrieved for the hackathon prototype.
+# Packs citing these sources remain status: draft until a named human reviewer
+# audits each requirement and signs rulesets/reviews.yaml.
+
+schema_version: 1
+
+sources:
+  - id: tn_esevai_portal_rev103
+    title: "Tamil Nadu e-Sevai Citizen Portal - REV-103 Income Certificate"
+    publisher: "Tamil Nadu e-Governance Agency (TNeGA)"
+    url: "https://www.tnesevai.tn.gov.in/"
+    section_ref: "Revenue Services - REV-103 Income Certificate (CAN & Supporting Docs)"
+    retrieved_on: 2026-12-13
+    doc_type: official_portal
+    notes: Official TNeGA e-Sevai citizen portal; fee benchmark Rs 60, VAO/RI/Tahsildar workflow.
+    is_synthetic: false
+
+  - id: tn_esevai_portal_rev101
+    title: "Tamil Nadu e-Sevai Citizen Portal - REV-101 Community Certificate"
+    publisher: "Tamil Nadu e-Governance Agency (TNeGA)"
+    url: "https://www.tnesevai.tn.gov.in/"
+    section_ref: "Revenue Services - REV-101 Community Certificate"
+    retrieved_on: 2026-12-13
+    doc_type: official_portal
+    notes: Official TNeGA e-Sevai citizen portal for SC/ST/BC/MBC/DNC community certificates.
+    is_synthetic: false
+
+  - id: tn_esevai_portal_rev102
+    title: "Tamil Nadu e-Sevai Citizen Portal - REV-102 Nativity Certificate"
+    publisher: "Tamil Nadu e-Governance Agency (TNeGA)"
+    url: "https://www.tnesevai.tn.gov.in/"
+    section_ref: "Revenue Services - REV-102 Nativity Certificate"
+    retrieved_on: 2026-12-13
+    doc_type: official_portal
+    notes: Official TNeGA e-Sevai citizen portal for Tamil Nadu Nativity certificates.
+    is_synthetic: false
+
+  - id: tn_edistrict_salem_esevai
+    title: "Tamil Nadu e-District Service Directory - Revenue Certificates"
+    publisher: "Government of Tamil Nadu (District Administration / NIC)"
+    url: "https://salem.nic.in/service-category/e-sevai-services/"
+    section_ref: "e-Sevai Revenue Services (REV-101, REV-102, REV-103)"
+    retrieved_on: 2026-12-13
+    doc_type: government_directory
+    notes: Public district e-Sevai service directory listing certificate codes and requirements.
+    is_synthetic: false
+
+  - id: tn_edistrict_tracking_portal
+    title: "Tamil Nadu e-District Citizen Portal & Application Status"
+    publisher: "Tamil Nadu e-Governance Agency (TNeGA)"
+    url: "https://tnedistrict.tn.gov.in/"
+    section_ref: "CAN Registration & Certificate Verification"
+    retrieved_on: 2026-12-13
+    doc_type: official_portal
+    notes: Citizen portal for CAN registration, application status check, and signed certificate download.
+    is_synthetic: false

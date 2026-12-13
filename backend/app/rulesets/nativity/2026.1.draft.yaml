@@ -1,0 +1,111 @@
+# NATIVITY CERTIFICATE (REV-102) - DRAFT RULE PACK.
+#
+# Traceable to official Tamil Nadu e-Sevai / e-District public guidance in sources.yaml.
+# Status remains `draft` (unverified) until a human reviewer signs rulesets/reviews.yaml.
+
+schema_version: 1
+pack_id: nativity
+certificate_type: nativity
+version: "2026.1"
+status: draft
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [tn_esevai_portal_rev102, tn_edistrict_salem_esevai]
+
+rules:
+  - code: nat_base_applicant
+    title_en: "Core identity, address proof, photograph, and continuous stay declaration"
+    title_ta: "அடிப்படை அடையாளம், முகவரி சான்று, புகைப்படம் மற்றும் இருப்பிட உறுதிமொழி"
+    when:
+      field: applicant_type
+      op: in
+      values: [self, family_member, other]
+    clarify:
+      en: "Who is the nativity certificate being applied for?"
+      ta: "இருப்பிடச் சான்றிதழ் யாருக்காக விண்ணப்பிக்கப்படுகிறது?"
+    requires:
+      - document: photo
+        level: mandatory
+        ordinal: 1
+      - document: aadhaar
+        level: mandatory
+        ordinal: 2
+        note_en: "Carry photocopy/card only. Never enter your Aadhaar number in this app."
+        note_ta: "ஆதார் நகல் மட்டும். எண்ணை செயலியில் உள்ளிட வேண்டாம்."
+      - document: self_declaration
+        level: mandatory
+        ordinal: 3
+      - document: ration_card
+        level: alternative
+        group: nat_address_proof
+        ordinal: 4
+      - document: voter_id
+        level: alternative
+        group: nat_address_proof
+        ordinal: 5
+      - document: utility_bill
+        level: alternative
+        group: nat_address_proof
+        ordinal: 6
+
+  - code: nat_by_birth_tn
+    title_en: "Nativity by birth and schooling within Tamil Nadu"
+    title_ta: "தமிழ்நாட்டில் பிறப்பு மற்றும் பள்ளிப்படிப்பு சான்றுகள்"
+    when:
+      field: nativity_claim
+      op: eq
+      value: born_in_tamil_nadu
+    clarify:
+      en: "Was the applicant born in Tamil Nadu or moved here later?"
+      ta: "விண்ணப்பதாரர் தமிழ்நாட்டில் பிறந்தவரா அல்லது பின்னர் குடியேறியவரா?"
+    requires:
+      - document: birth_certificate
+        level: mandatory
+        ordinal: 1
+      - document: transfer_certificate
+        level: alternative
+        group: nat_school_proof
+        ordinal: 2
+      - document: school_certificate
+        level: alternative
+        group: nat_school_proof
+        ordinal: 3
+      - document: mark_sheet
+        level: alternative
+        group: nat_school_proof
+        ordinal: 4
+
+  - code: nat_long_term_residence
+    title_en: "Nativity by continuous Tamil Nadu residence (5+ years or moved)"
+    title_ta: "நீண்டகால தமிழ்நாடு வசிப்பிடச் சான்று"
+    when:
+      any:
+        - field: nativity_claim
+          op: in
+          values: [born_outside_tamil_nadu, moved_to_tamil_nadu]
+        - field: residency_duration
+          op: in
+          values: [over_10_years, years_5_10, under_5_years]
+    requires:
+      - document: rental_agreement
+        level: alternative
+        group: nat_residence_evidence
+        ordinal: 1
+      - document: property_tax_receipt
+        level: alternative
+        group: nat_residence_evidence
+        ordinal: 2
+      - document: patta
+        level: alternative
+        group: nat_residence_evidence
+        ordinal: 3
+      - document: school_certificate
+        level: conditional
+        when:
+          field: residency_duration
+          op: in
+          values: [over_10_years, years_5_10]
+        ordinal: 4
+        note_en: "School study / TC covering 5+ years of residence in Tamil Nadu strengthens VAO/RI verification."
+        note_ta: "5 ஆண்டுகளுக்கு மேல் தமிழ்நாட்டில் வசித்ததை உறுதிப்படுத்த பள்ளிச் சான்றிதழ் உதவும்."

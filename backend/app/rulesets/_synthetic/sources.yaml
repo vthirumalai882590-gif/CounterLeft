@@ -1,0 +1,41 @@
+# SYNTHETIC FIXTURE SOURCES - NOT REAL CITATIONS.
+#
+# These exist only so the engine and its tests can exercise the full pipeline. They are
+# deliberately unresolvable (synthetic:// scheme) and flagged is_synthetic: true, so the
+# validator refuses them in any draft or verified pack.
+#
+# Nothing in this file describes a Tamil Nadu rule. Do not copy these ids into
+# rulesets/sources.yaml.
+
+schema_version: 1
+
+sources:
+  - id: syn_src_income_v0
+    title: "SYNTHETIC FIXTURE: income fixture source (not a real document)"
+    publisher: "CounterSlot AI test fixture"
+    url: "synthetic://fixture/income-v0"
+    section_ref: "fixture section 1"
+    retrieved_on: 2026-12-13
+    doc_type: synthetic_fixture
+    notes: Fabricated for tests only. Not a Tamil Nadu source.
+    is_synthetic: true
+
+  - id: syn_src_community_v0
+    title: "SYNTHETIC FIXTURE: community fixture source (not a real document)"
+    publisher: "CounterSlot AI test fixture"
+    url: "synthetic://fixture/community-v0"
+    section_ref: "fixture section 2"
+    retrieved_on: 2026-12-13
+    doc_type: synthetic_fixture
+    notes: Fabricated for tests only. Not a Tamil Nadu source.
+    is_synthetic: true
+
+  - id: syn_src_nativity_v0
+    title: "SYNTHETIC FIXTURE: nativity fixture source (not a real document)"
+    publisher: "CounterSlot AI test fixture"
+    url: "synthetic://fixture/nativity-v0"
+    section_ref: "fixture section 3"
+    retrieved_on: 2026-12-13
+    doc_type: synthetic_fixture
+    notes: Fabricated for tests only. Not a Tamil Nadu source.
+    is_synthetic: true

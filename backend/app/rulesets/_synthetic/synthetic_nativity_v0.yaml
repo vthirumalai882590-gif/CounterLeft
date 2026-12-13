@@ -1,0 +1,51 @@
+# SYNTHETIC FIXTURE PACK - NOT A TAMIL NADU RULE PACK.
+#
+# Exercises: an alternative group for residency evidence, and a conditional requirement
+# whose own condition is a second profile field. All requirements are fabricated.
+
+schema_version: 1
+pack_id: nativity
+certificate_type: nativity
+version: "0.0.1-synthetic"
+status: synthetic
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [syn_src_nativity_v0]
+
+rules:
+  - code: syn_nativity_born_outside
+    title_en: "SYNTHETIC: born outside Tamil Nadu fixture"
+    title_ta: "செயற்கை: தமிழ்நாட்டிற்கு வெளியே பிறப்பு"
+    when:
+      field: nativity_claim
+      op: eq
+      value: born_outside_tamil_nadu
+    requires:
+      - document: birth_certificate
+        level: mandatory
+        ordinal: 1
+      - document: ration_card
+        level: alternative
+        group: syn_residency_evidence
+        ordinal: 2
+      - document: rental_agreement
+        level: alternative
+        group: syn_residency_evidence
+        ordinal: 3
+
+  - code: syn_nativity_residency
+    title_en: "SYNTHETIC: recent resident fixture"
+    title_ta: "செயற்கை: சமீபத்தில் குடியேறியவர்"
+    when:
+      field: residency_duration
+      op: in
+      values: [under_5_years, years_5_10]
+    requires:
+      - document: rental_agreement
+        level: conditional
+        when:
+          field: nativity_claim
+          op: eq
+          value: moved_to_tamil_nadu
+        ordinal: 1

@@ -1,0 +1,18 @@
+# Human review ledger.
+#
+# M1 ships this EMPTY. No human has reviewed any rule content, so no pack may claim
+# status: verified. This file is the ONLY place a reviewer name may exist.
+#
+# To verify a pack, a person adds one record:
+#   - pack_id: income
+#     version: "2026.1"
+#     reviewer: "<the reviewer's real name>"     # placeholders are rejected by the validator
+#     reviewed_on: 2026-01-15
+#     decision: approved                          # approved | rejected
+#     source_ids_checked: [<ids they actually read>]
+#     notes: ""
+#
+# Nothing in the codebase writes to this file. Adding a record is a human act, in a commit.
+
+schema_version: 1
+reviews: []

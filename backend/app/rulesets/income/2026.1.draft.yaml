@@ -1,0 +1,173 @@
+# INCOME CERTIFICATE (REV-103) - DRAFT RULE PACK.
+#
+# Traceable to official Tamil Nadu e-Sevai / e-District public guidance in sources.yaml.
+# Status remains `draft` (unverified) until a human reviewer verifies each condition and
+# signs rulesets/reviews.yaml. Strictly informational; the counter's decision is final.
+
+schema_version: 1
+pack_id: income
+certificate_type: income
+version: "2026.1"
+status: draft
+verified_by: null
+verified_at: null
+supersedes: null
+sources: [tn_esevai_portal_rev103, tn_edistrict_salem_esevai]
+
+rules:
+  - code: inc_base_applicant
+    title_en: "Core identity, address proof, photo, and income self-declaration"
+    title_ta: "அடிப்படை அடையாளம், முகவரி சான்று, புகைப்படம் மற்றும் சுய உறுதிமொழி"
+    when:
+      field: applicant_type
+      op: in
+      values: [self, family_member, other]
+    clarify:
+      en: "Who is the income certificate being applied for?"
+      ta: "வருமானச் சான்றிதழ் யாருக்காக விண்ணப்பிக்கப்படுகிறது?"
+    requires:
+      - document: photo
+        level: mandatory
+        ordinal: 1
+        note_en: "Recent passport-size photograph (scanned < 200 KB for online upload)."
+        note_ta: "சமீபத்திய பாஸ்போர்ட் அளவு புகைப்படம்."
+      - document: aadhaar
+        level: mandatory
+        ordinal: 2
+        note_en: "Carry photocopy/card to the counter. Never enter the Aadhaar number in this app."
+        note_ta: "ஆதார் நகல் கொண்டு வரவும். எண்ணை இந்த செயலியில் உள்ளிட வேண்டாம்."
+      - document: self_declaration
+        level: mandatory
+        ordinal: 3
+        note_en: "Signed annual family income self-declaration form."
+        note_ta: "ஆண்டு குடும்ப வருமான சுய உறுதிமொழி படிவம்."
+      - document: ration_card
+        level: alternative
+        group: inc_address_proof
+        ordinal: 4
+        note_en: "Smart family card showing household members and address."
+        note_ta: "குடும்ப உறுப்பினர்கள் மற்றும் முகவரி கொண்ட குடும்ப அட்டை."
+      - document: voter_id
+        level: alternative
+        group: inc_address_proof
+        ordinal: 5
+      - document: utility_bill
+        level: alternative
+        group: inc_address_proof
+        ordinal: 6
+      - document: rental_agreement
+        level: alternative
+        group: inc_address_proof
+        ordinal: 7
+
+  - code: inc_salaried_applicant
+    title_en: "Salaried applicant earnings proof"
+    title_ta: "சம்பளதாரர் வருமான ஆதாரம்"
+    when:
+      field: occupation
+      op: in
+      values: [salaried_private, salaried_government]
+    clarify:
+      en: "What is the applicant's main occupation?"
+      ta: "விண்ணப்பதாரரின் முக்கிய தொழில் என்ன?"
+    requires:
+      - document: salary_slip
+        level: alternative
+        group: inc_salaried_proof
+        frequency: last_3_months
+        ordinal: 1
+      - document: employer_certificate
+        level: alternative
+        group: inc_salaried_proof
+        ordinal: 2
+      - document: form_16
+        level: conditional
+        when:
+          field: income_band
+          op: in
+          values: [band_2_5l_5l, above_5l]
+        ordinal: 3
+        note_en: "May be requested during Revenue verification for higher income bands."
+        note_ta: "உயர் வருமான பிரிவுகளுக்கு வருவாய் ஆய்வின்போது கேட்கப்படலாம்."
+
+  - code: inc_self_employed_or_daily_wage
+    title_en: "Daily wage, self-employed, or unemployed applicant income verification"
+    title_ta: "தினக்கூலி / சுயதொழில் / வேலையில்லாதவர் வருமான சரிபார்ப்பு"
+    when:
+      field: occupation
+      op: in
+      values: [daily_wage, self_employed, unemployed, retired, other]
+    requires:
+      - document: bank_statement
+        level: conditional
+        when:
+          field: income_band
+          op: in
+          values: [band_1l_2_5l, band_2_5l_5l, above_5l]
+        frequency: last_6_months
+        ordinal: 1
+        note_en: "Helpful if bank transactions support declared income above Rs 1 lakh."
+        note_ta: "ரூ. 1 லட்சத்திற்கு மேல் வருமானம் எனில் வங்கி கணக்கு அறிக்கை உதவும்."
+      - document: pan_card
+        level: conditional
+        when:
+          field: income_band
+          op: in
+          values: [band_2_5l_5l, above_5l]
+        ordinal: 2
+
+  - code: inc_agriculture_applicant
+    title_en: "Agricultural income land record proof"
+    title_ta: "விவசாய வருமான நில ஆவணச் சான்று"
+    when:
+      field: occupation
+      op: eq
+      value: agriculture
+    requires:
+      - document: patta
+        level: alternative
+        group: inc_agri_land_proof
+        ordinal: 1
+      - document: chitta
+        level: alternative
+        group: inc_agri_land_proof
+        ordinal: 2
+
+  - code: inc_education_purpose
+    title_en: "Student or educational fee concession supporting record"
+    title_ta: "கல்வி / மாணவர் உதவித்தொகை ஆதார ஆவணம்"
+    when:
+      any:
+        - field: occupation
+          op: eq
+          value: student
+        - field: purpose
+          op: eq
+          value: education
+    requires:
+      - document: bonafide_certificate
+        level: alternative
+        group: inc_student_record
+        ordinal: 1
+      - document: school_certificate
+        level: alternative
+        group: inc_student_record
+        ordinal: 2
+
+  - code: inc_other_applicant_auth
+    title_en: "Family-assisted or third-party applicant note"
+    title_ta: "குடும்ப உறுப்பினர் / பிறர் சார்பாக விண்ணப்பிக்கும்போது"
+    when:
+      field: applicant_type
+      op: in
+      values: [family_member, other]
+    requires:
+      - document: thumb_impression
+        level: conditional
+        when:
+          field: applicant_type
+          op: eq
+          value: other
+        ordinal: 1
+        note_en: "Counter biometric or consent verification may be required if applying for someone else."
+        note_ta: "பிறர் சார்பாக விண்ணப்பிக்கும்போது மையத்தில் ஒப்புதல் சரிபார்ப்பு தேவைப்படலாம்."
